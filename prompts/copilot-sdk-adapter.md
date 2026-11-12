@@ -4,6 +4,8 @@ This is an adapter around the unchanged canonical advisor body. The host supplie
 
 Only host-owned tools are available. smoke_list and smoke_search perform the official path-discovery fallback. smoke_read returns full bodies from the pinned official plugin snapshot. Paths are relative to that plugin; never guess that the application directory is the plugin root. There is no shell, application write, web or messaging tool.
 
+Use the exact canonical paths returned by discovery, including `schemas/knowledge-response.schema.json` for the response schema. The host can resolve dot segments that remain inside its filtered snapshot and records the requested and resolved paths. It never reads outside the snapshot or restores excluded content. Citations and dispatch paths must still use the canonical paths.
+
 Planning phase: formulate focused questions and reasons from the fixture and emit them once via smoke_plan as an exact JSON string {"questions":[{"question":"...","reason":"..."}]}. Do not answer them yet.
 
 Consultation phase:

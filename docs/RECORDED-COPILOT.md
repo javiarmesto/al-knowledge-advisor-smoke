@@ -52,12 +52,15 @@ El runtime solo expone task y las herramientas instrumentadas; el agente por def
 - qN/dispatch.json, task-context.json, question.txt y response.json: originales y contexto ligado por el host.
 - qN/reads.json: generado exclusivamente desde lecturas confirmadas de esa consulta.
 - qN/read-exclusions.json: lecturas que no pueden acreditarse.
+- qN/read-path-resolutions.json: rutas con segmentos `.` o `..` resueltos dentro del snapshot, con la solicitud original y el destino canónico. No acredita por sí solo entrega ni lectura; esa comprobación sigue en reads.json y los eventos nativos.
 - qN/validation.*: salida y código del consumidor oficial.
 - summary.json: veredicto automatizado separado de semanticReview.
 
 Un automatedSmokeStatus PASS acredita los checks automatizados documentados: delegación, captura en orden, entrega íntegra de citas, pin y contrato. No certifica la interpretación de cada artículo ni la calidad de selección de preguntas. semanticReview queda separado. Una fase incompleta no se convierte en PASS.
 
 Los tests del recolector usan eventos **sintéticos**. Un CI verde prueba el código y la compatibilidad de tipos/preflight, no que una sesión de modelo haya completado el flujo. Si el runtime cambia el formato o trunca contenido, se excluye la lectura y el resultado no se acepta.
+
+El lector acepta equivalencias internas como `skills/../schemas/knowledge-response.schema.json`, conservando los argumentos originales en los eventos. Resuelve antes de comprobar las reglas de lectura y solo devuelve archivos presentes en el snapshot filtrado. Rechaza rutas absolutas, formatos de Windows, escapes de la raíz incluso temporales y destinos desconocidos o excluidos. Las citas de la respuesta y el dispatch siguen sujetos a sus rutas canónicas exactas. No se reevalúan ni sobrescriben ejecuciones históricas con esta política nueva.
 
 ## GitHub Actions / móvil
 

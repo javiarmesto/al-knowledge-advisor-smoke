@@ -8,6 +8,22 @@ export const META = ["plugin.json", "skills/al-knowledge/SKILL.md", "skills/entr
 export const ACTION = "microsoft/skills/knowledge/al-knowledge.md";
 export const TOOL_NAMES = ["smoke_list", "smoke_search", "smoke_read", "smoke_dispatch", "smoke_response", "smoke_plan"];
 
+// Resolve only within the in-memory filtered snapshot, never against the filesystem.
+// Reject even temporary root escapes; an eventual path back into the root is not enough.
+function corpusPath(path) {
+  if (typeof path !== "string" || !path || /[\\:\x00-\x1f\x7f%]/.test(path)
+      || path.startsWith("/") || path.endsWith("/")) return null;
+  const parts = [];
+  for (const part of path.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (!parts.length) return null;
+      parts.pop();
+    } else parts.push(part);
+  }
+  return parts.join("/");
+}
+
 export class Capture {
   constructor({ runId, sessionId, directory, corpus, question = null, maxQuestions = 2 }) {
     Object.assign(this, { runId, sessionId, directory, corpus, question, maxQuestions });
@@ -110,8 +126,8 @@ export class Capture {
       return this.success(r, JSON.stringify({ paths, nextOffset: offset + paths.length < all.length ? offset + paths.length : null }));
     }
     if (kind === "read") {
-      const path = args.path;
-      if (typeof path !== "string" || !this.corpus.has(path)) this.fail("Unknown canonical corpus path.");
+      const path = corpusPath(args.path);
+      if (!path || !this.corpus.has(path)) this.fail("Unknown canonical corpus path.");
       if (ARTICLE.test(path) && (!this.dispatch || !this.confirmed(this.dispatch.receipt)
             || this.dispatch.value.outcome !== "routed")) this.fail("Article read before a confirmed routed Entry record.");
       const body = this.corpus.get(path);
@@ -207,6 +223,9 @@ export class Capture {
       } else excluded.push({ toolCallId: r.id, path: r.path, reason: "Unconfirmed, failed, truncated, misattributed or outside consultation boundaries." });
     }
     if (this.question !== null) {
+      this.json("read-path-resolutions.json", [...this.calls.values()]
+        .filter(r => r.kind === "read" && r.path && r.args.path !== r.path)
+        .map(r => ({ toolCallId: r.id, requestedPath: r.args.path, resolvedPath: r.path })));
       this.json("reads.json", { runId: this.runId, questionSha256: sha256(this.question), reads: [...reads.values()] });
       this.json("read-exclusions.json", excluded);
     }
